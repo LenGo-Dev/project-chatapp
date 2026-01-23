@@ -1,3 +1,19 @@
+const socket = io();
+socket.on('newUser', (name) => {
+  addMessage('Chat Bot', `${name} has joined the conversation!`, true);
+});
+socket.on('removeUser', (name) => {
+  addMessage('Chat Bot', `${name} has left the conversation... :(`, true);
+});
+socket.on('message', ({ author, content }) => {
+  addMessage(author, content);
+})
+
+socket.emit('message', {
+  author: 'John',
+  content: 'Hello world'
+});
+
 const loginForm = document.getElementById('welcome-form');
 const messagesSection = document.getElementById('messages-section');
 const messagesList = document.getElementById('messages-list');
@@ -18,7 +34,7 @@ function login(event) {
   }
 
   userName = userNameInput.value.trim();
-
+  socket.emit('join', userName);
   loginForm.classList.remove('show');
   messagesSection.classList.add('show');
 }
@@ -27,26 +43,31 @@ addMessageForm.addEventListener('submit', sendMessage);
 function sendMessage(event) {
   event.preventDefault();
 
-  if (messageContentInput.value.trim() === '') {
-    alert('Enter Message!');
-    return;
+  let messageContent = messageContentInput.value;
+
+  if(!messageContent.length) {
+    alert('You have to type something!');
   }
-
-  addMessage(userName, messageContentInput.value.trim());
-
-  messageContentInput.value = '';
+  else {
+    addMessage(userName, messageContent);
+    socket.emit('message', { author: userName, content: messageContent })
+    messageContentInput.value = '';
+  }
 }
 
-function addMessage(author, content) {
+function addMessage(author, content, isSystem = false) {
   const message = document.createElement('li');
-  message.classList.add('message');
-  message.classList.add('message--received');
-  if(author === userName) message.classList.add('message--self');
+  message.classList.add('message', 'message--received');
+
+  if (author === userName) message.classList.add('message--self');
+  if (isSystem) message.classList.add('message--system');
+
   message.innerHTML = `
-    <h3 class="message__author">${userName === author ? 'You' : author }</h3>
+    <h3 class="message__author">${author === userName ? 'You' : author}</h3>
     <div class="message__content">
-      ${content}
+      ${isSystem ? `<em>${content}</em>` : content}
     </div>
   `;
+
   messagesList.appendChild(message);
 }
